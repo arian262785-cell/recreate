@@ -1,0 +1,66 @@
+"""Tests for the local rule-based reasoning provider (no model download
+needed) and schema validity. Vision-model tests are separate/slow (see
+test_local_vision.py) since they trigger a BLIP model download.
+"""
+from __future__ import annotations
+
+from app.providers.local_reasoning import LocalRuleReasoningProvider
+from app.schemas import Confidence, VisionObservation
+
+
+def make_observation(**overrides) -> VisionObservation:
+    base = dict(
+        caption="a plate of pizza with melted cheese",
+        probable_dish="a plate of pizza with melted cheese",
+        visible_ingredients=["pizza", "cheese", "plate"],
+        visible_sauces=["sauce"],
+        garnishes=["basil"],
+        cooking_state=["baked"],
+        dominant_colors=["red", "yellow"],
+        portion_estimate="unknown",
+        vision_confidence=Confidence.MEDIUM,
+        provider="test-stub",
+    )
+    base.update(overrides)
+    return VisionObservation(**base)
+
+
+def test_infer_ingredients_returns_visible_and_inferred():
+    provider = LocalRuleReasoningProvider()
+    obs = make_observation()
+    ingredients = provider.infer_ingredients(obs)
+    assert len(ingredients) > 0
+    provenances = {i.provenance for i in ingredients}
+    assert "visible" in provenances or "inferred" in provenances
+
+
+def test_full_pipeline_runs_local_reasoning():
+    provider = LocalRuleReasoningProvider()
+    obs = make_observation()
+    ingredients = provider.infer_ingredients(obs)
+    reasoning = provider.reason_technique(obs, ingredients)
+    draft = provider.reconstruct_recipe(obs, ingredients, reasoning)
+    qa = provider.critique(draft)
+    final = provider.revise(draft, qa)
+
+    assert final.dish_name
+    assert final.ingredients
+    assert final.preparation_steps
+    assert final.qa_report is not None
+    assert final.overall_confidence in (Confidence.HIGH, Confidence.MEDIUM, Confidence.LOW)
+    assert "local-rule-engine (ingredients, reasoning, recipe, QA, revision)" in final.pipeline_trace
+
+
+def test_qa_flags_empty_ingredients():
+    from app.schemas import RecipeDraft
+
+    provider = LocalRuleReasoningProvider()
+    empty_draft = RecipeDraft(
+        dish_name="mystery dish",
+        dish_description="no data",
+        ingredients=[],
+        preparation_steps=[],
+    )
+    qa = provider.critique(empty_draft)
+    assert qa.passed is False
+    assert any(i.field == "ingredients" for i in qa.issues)

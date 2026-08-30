@@ -1,0 +1,30 @@
+[project]
+name = "recreate"
+version = "0.1.0"
+description = "RECREATE - reconstruct a recipe from a photo of a dish (modular AI pipeline POC)"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.30",
+    "pydantic>=2.8",
+    "pillow>=11.0",
+    "python-multipart>=0.0.9",
+    "transformers>=4.44",
+    "torch>=2.3",
+    "numpy>=1.26",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0",
+    "httpx>=0.27",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+
