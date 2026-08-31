@@ -72,6 +72,62 @@ DISH_HINTS: dict[str, dict] = {
         "time": "25-40 minutes",
         "equipment": ["oven", "mixing bowl", "baking tin"],
     },
+    "carbonara": {
+        "companions": ["spaghetti", "eggs", "pecorino romano", "guanciale or bacon", "black pepper"],
+        "techniques": ["boiling", "pan-rendering", "emulsifying off heat"],
+        "temperature": "rolling boil for pasta, low/off heat for egg sauce",
+        "time": "15-20 minutes",
+        "equipment": ["pot", "pan", "mixing bowl"],
+    },
+    "sandwich": {
+        "companions": ["bread", "butter or spread", "cheese", "lettuce", "tomato", "deli meat"],
+        "techniques": ["assembly", "optional toasting/grilling"],
+        "temperature": "medium heat if toasted",
+        "time": "5-10 minutes",
+        "equipment": ["knife", "cutting board", "pan or toaster if grilled"],
+    },
+    "fried rice": {
+        "companions": ["rice", "egg", "soy sauce", "spring onion", "garlic", "oil"],
+        "techniques": ["stir-frying"],
+        "temperature": "high heat",
+        "time": "10-15 minutes",
+        "equipment": ["wok or large pan"],
+    },
+    "tacos": {
+        "companions": ["tortillas", "protein filling", "onion", "cilantro", "lime", "salsa"],
+        "techniques": ["searing/grilling filling", "assembly"],
+        "temperature": "medium-high heat for filling",
+        "time": "15-20 minutes",
+        "equipment": ["pan or grill", "tortilla warmer"],
+    },
+    "risotto": {
+        "companions": ["arborio rice", "stock", "onion", "white wine", "parmesan", "butter"],
+        "techniques": ["sauteing", "gradual stock ladling", "constant stirring"],
+        "temperature": "gentle simmer",
+        "time": "25-30 minutes",
+        "equipment": ["wide heavy pot", "ladle"],
+    },
+    "omelette": {
+        "companions": ["eggs", "butter", "salt", "pepper", "cheese or herbs"],
+        "techniques": ["whisking", "pan-frying"],
+        "temperature": "medium-low heat",
+        "time": "5-8 minutes",
+        "equipment": ["non-stick pan", "whisk"],
+    },
+    "smoothie bowl": {
+        "companions": ["frozen fruit", "yogurt or milk", "granola", "fresh fruit topping", "honey"],
+        "techniques": ["blending", "assembly"],
+        "temperature": None,
+        "time": "10 minutes",
+        "equipment": ["blender", "bowl"],
+    },
+    "dumplings": {
+        "companions": ["dough wrappers", "ground meat or vegetables", "ginger", "soy sauce", "sesame oil"],
+        "techniques": ["filling and folding", "steaming or pan-frying"],
+        "temperature": "steaming heat or medium-high for pan-fry",
+        "time": "20-30 minutes",
+        "equipment": ["steamer or pan with lid"],
+    },
 }
 
 DEFAULT_HINT = {
