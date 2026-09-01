@@ -104,4 +104,4 @@ def test_full_pipeline_stages_with_llm(mock_chat, _mock_avail):
     final = provider.revise(draft, qa)
     assert final.dish_name == "Margherita Pizza"
     assert final.overall_confidence == Confidence.MEDIUM
-    assert "ollama-local-llm" in final.pipeline_trace[0]
+    assert "ollama-local-llm" in final.pipeline_trace[1]

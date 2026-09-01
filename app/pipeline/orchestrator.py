@@ -18,6 +18,6 @@ def run_pipeline(image_path: str) -> RecipeFinal:
     technique = reasoning.reason_technique(observation, ingredients)
     draft = reasoning.reconstruct_recipe(observation, ingredients, technique)
     qa = reasoning.critique(draft)
-    final = reasoning.revise(draft, qa)
+    final = reasoning.revise(draft, qa, vision_provider=observation.provider)
 
     return final

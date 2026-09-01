@@ -75,3 +75,21 @@ curl -F "image=@samples/your_dish.jpg" http://127.0.0.1:8008/analyze
 ## Feedback loop
 `POST /feedback` appends to `data/feedback.jsonl` (dish id, rating, notes).
 Not yet used to retrain/adjust anything — groundwork for M2+.
+
+## M3 progress (2026-09-01)
+- Fixed a real bug found via an actual Ollama pipeline run: `pipeline_trace`
+  on the final recipe was hardcoded to `"local-blip-base"` / `"local-rule-engine"`
+  regardless of which vision/reasoning providers actually ran. It now
+  reports the true provider names end-to-end (verified against a live
+  `RECREATE_VISION_PROVIDER=ollama RECREATE_LLM_PROVIDER=ollama` run).
+- Added a per-dish `quantities` table to `food_knowledge.py` (all 17 dishes)
+  plus a generic fallback for staple seasonings, wired into the rule-based
+  reasoning provider (`quantity_for`). Ingredients inferred from the dish
+  knowledge table (e.g. mozzarella for pizza) now carry a real, honest
+  quantity estimate instead of a bare name — this is exactly the gap the
+  local Ollama LLM's own QA critic flagged as a high-severity issue before
+  the fix. Ingredients extracted straight from a vision caption word (e.g.
+  "tomatoes") are intentionally left with `quantity=None` when truly
+  unknown, rather than guessed.
+- Added regression tests (`tests/test_local_reasoning.py`) covering both
+  fixes. Full suite: 19/19 passing.

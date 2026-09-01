@@ -45,6 +45,8 @@ class CloudReasoningProvider:
         self._require_key()
         raise NotImplementedError
 
-    def revise(self, draft: RecipeDraft, qa: QAReport) -> RecipeFinal:
+    def revise(
+        self, draft: RecipeDraft, qa: QAReport, vision_provider: str = "unknown-vision"
+    ) -> RecipeFinal:
         self._require_key()
         raise NotImplementedError

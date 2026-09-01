@@ -202,9 +202,11 @@ class OllamaReasoningProvider:
             logger.warning("Ollama critique failed, falling back: %s", exc)
             return self._fallback.critique(draft)
 
-    def revise(self, draft: RecipeDraft, qa: QAReport) -> RecipeFinal:
+    def revise(
+        self, draft: RecipeDraft, qa: QAReport, vision_provider: str = "unknown-vision"
+    ) -> RecipeFinal:
         if not self._available:
-            return self._fallback.revise(draft, qa)
+            return self._fallback.revise(draft, qa, vision_provider)
         try:
             prompt = (
                 "Revise this recipe draft (JSON) to address the QA issues found "
@@ -231,8 +233,11 @@ class OllamaReasoningProvider:
                 **merged,
                 overall_confidence=overall,
                 qa_report=qa,
-                pipeline_trace=["ollama-local-llm (reasoning, recipe, QA, revision)"],
+                pipeline_trace=[
+                    f"{vision_provider} (vision)",
+                    f"{self.name} (reasoning, recipe, QA, revision)",
+                ],
             )
         except (OllamaNotAvailable, ValueError, KeyError, TypeError) as exc:
             logger.warning("Ollama revise failed, falling back: %s", exc)
-            return self._fallback.revise(draft, qa)
+            return self._fallback.revise(draft, qa, vision_provider)

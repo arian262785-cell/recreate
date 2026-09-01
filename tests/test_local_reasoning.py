@@ -64,3 +64,35 @@ def test_qa_flags_empty_ingredients():
     qa = provider.critique(empty_draft)
     assert qa.passed is False
     assert any(i.field == "ingredients" for i in qa.issues)
+
+
+def test_inferred_ingredients_carry_quantities():
+    """Regression: dish-specific companion ingredients (e.g. mozzarella for
+    pizza) must come with a real, honest quantity/unit estimate, not just
+    a bare name -- this is what the QA critic (see ollama pipeline runs)
+    correctly flagged as missing before this fix.
+    """
+    provider = LocalRuleReasoningProvider()
+    obs = make_observation()
+    ingredients = provider.infer_ingredients(obs)
+
+    inferred = {i.name: i.quantity for i in ingredients if i.provenance == "inferred"}
+    assert "mozzarella" in inferred
+    assert inferred["mozzarella"] == "150 g"
+    assert all(v is not None for v in inferred.values())
+
+
+def test_revise_records_real_vision_provider_in_trace():
+    """Regression: pipeline_trace must reflect whichever vision provider
+    actually ran (e.g. ollama-moondream), not a hardcoded 'local-blip-base'
+    string regardless of what was configured.
+    """
+    provider = LocalRuleReasoningProvider()
+    obs = make_observation(provider="ollama-moondream")
+    ingredients = provider.infer_ingredients(obs)
+    reasoning = provider.reason_technique(obs, ingredients)
+    draft = provider.reconstruct_recipe(obs, ingredients, reasoning)
+    qa = provider.critique(draft)
+    final = provider.revise(draft, qa, vision_provider=obs.provider)
+
+    assert final.pipeline_trace[0] == "ollama-moondream (vision)"

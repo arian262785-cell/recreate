@@ -10,7 +10,7 @@ authorized -- same interface, much better inference quality.
 """
 from __future__ import annotations
 
-from app.providers.food_knowledge import lookup
+from app.providers.food_knowledge import lookup, quantity_for
 from app.schemas import (
     Confidence,
     CulinaryReasoning,
@@ -36,6 +36,7 @@ class LocalRuleReasoningProvider:
             ingredients.append(
                 Ingredient(
                     name=name,
+                    quantity=quantity_for(name, hint),
                     confidence=Confidence.LOW,
                     provenance=Provenance.VISIBLE,
                     notes="extracted from vision caption text",
@@ -47,6 +48,7 @@ class LocalRuleReasoningProvider:
                 ingredients.append(
                     Ingredient(
                         name=name,
+                        quantity=quantity_for(name, hint),
                         confidence=Confidence.MEDIUM,
                         provenance=Provenance.INFERRED,
                         notes=f"typical component of {dish_key}",
@@ -56,7 +58,10 @@ class LocalRuleReasoningProvider:
         for sauce in obs.visible_sauces:
             ingredients.append(
                 Ingredient(
-                    name=sauce, confidence=Confidence.LOW, provenance=Provenance.VISIBLE
+                    name=sauce,
+                    quantity=quantity_for(sauce, hint),
+                    confidence=Confidence.LOW,
+                    provenance=Provenance.VISIBLE,
                 )
             )
 
@@ -159,8 +164,11 @@ class LocalRuleReasoningProvider:
         passed = not any(i.severity == Confidence.HIGH for i in issues)
         return QAReport(passed=passed, issues=issues)
 
-    def revise(self, draft: RecipeDraft, qa: QAReport) -> RecipeFinal:
+    def revise(
+        self, draft: RecipeDraft, qa: QAReport, vision_provider: str = "unknown-vision"
+    ) -> RecipeFinal:
         data = draft.model_dump()
+        data["_vision_provider"] = vision_provider
 
         for issue in qa.issues:
             if issue.field == "cooking_temperature/cooking_time" and issue.suggestion:
@@ -179,11 +187,11 @@ class LocalRuleReasoningProvider:
             overall = Confidence.HIGH
 
         return RecipeFinal(
-            **data,
+            **{k: v for k, v in data.items() if k != "_vision_provider"},
             overall_confidence=overall,
             qa_report=qa,
             pipeline_trace=[
-                "local-blip-base (vision)",
-                "local-rule-engine (ingredients, reasoning, recipe, QA, revision)",
+                f"{data.get('_vision_provider', 'unknown-vision')} (vision)",
+                f"{self.name} (ingredients, reasoning, recipe, QA, revision)",
             ],
         )
