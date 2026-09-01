@@ -31,6 +31,10 @@ def get_reasoning_provider():
         from app.providers.local_reasoning import LocalRuleReasoningProvider
 
         return LocalRuleReasoningProvider()
+    if LLM_PROVIDER == "ollama":
+        from app.providers.ollama_reasoning import OllamaReasoningProvider
+
+        return OllamaReasoningProvider()
     if LLM_PROVIDER in ("openai", "anthropic"):
         from app.providers.cloud_reasoning import CloudReasoningProvider
 

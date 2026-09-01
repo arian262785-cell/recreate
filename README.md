@@ -34,10 +34,26 @@ curl -F "image=@samples/your_dish.jpg" http://127.0.0.1:8008/analyze
 
 - Vision: BLIP-base (Salesforce/blip-image-captioning-base) runs locally,
   produces a real caption + basic image stats. Free, no key, CPU-friendly.
-- Reasoning/recipe/QA: deterministic rule engine using a small local food
-  knowledge table. Not an LLM (none authorized yet) — but fully functional,
-  transparent, and honestly labelled as heuristic in the output
-  (`confidence` and `method` fields).
+- Reasoning/recipe/QA — two local, free options, no account, nothing sent
+  over the network:
+  - **Rule engine (default)**: deterministic, using a small local food
+    knowledge table. Fast, transparent, honestly labelled as heuristic.
+  - **Ollama local LLM (optional, better quality)**: a real small local
+    language model (default `qwen2.5:3b-instruct`, ~2GB) does the
+    reasoning/recipe/critique/revision steps via a local Ollama server.
+    Free, no API key, no account, fully offline once the model is pulled.
+    Automatically falls back to the rule engine if Ollama isn't running
+    or the model isn't pulled, so the pipeline never hard-fails.
+
+    Setup:
+    ```bash
+    brew install ollama
+    brew services start ollama          # runs the local server on :11434
+    ollama pull qwen2.5:3b-instruct     # ~2GB, one-time download
+    RECREATE_LLM_PROVIDER=ollama uv run uvicorn app.main:app --reload --port 8008
+    # or for the CLI:
+    RECREATE_LLM_PROVIDER=ollama uv run python scripts/analyze_image.py samples/real_pizza_margherita.jpg
+    ```
 - Cloud provider classes exist as documented stubs
   (`app/providers/cloud_vision.py`, `app/providers/cloud_reasoning.py`) —
   wired to the same interface, inert until an API key is supplied via env var.
