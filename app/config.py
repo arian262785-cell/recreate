@@ -19,6 +19,10 @@ def get_vision_provider():
         from app.providers.local_vision import LocalBlipVisionProvider
 
         return LocalBlipVisionProvider()
+    if VISION_PROVIDER == "ollama":
+        from app.providers.ollama_vision import OllamaVisionProvider
+
+        return OllamaVisionProvider()
     if VISION_PROVIDER in ("openai", "anthropic"):
         from app.providers.cloud_vision import CloudVisionProvider
 
