@@ -37,6 +37,33 @@ _SYSTEM = (
     "so inside the JSON fields rather than inventing false certainty."
 )
 
+_VALID_CONFIDENCE = {"high", "medium", "low"}
+_VALID_PROVENANCE = {"visible", "inferred"}
+
+
+def _safe_confidence(value, default=Confidence.MEDIUM) -> Confidence:
+    v = str(value).strip().lower() if value else ""
+    return Confidence(v) if v in _VALID_CONFIDENCE else default
+
+
+def _safe_provenance(value, default=Provenance.INFERRED) -> Provenance:
+    v = str(value).strip().lower() if value else ""
+    return Provenance(v) if v in _VALID_PROVENANCE else default
+
+
+def _as_list(value) -> list:
+    """Small local LLMs sometimes return a string instead of a list for
+    list-typed fields. Coerce gracefully instead of raising."""
+    if value is None:
+        return []
+    if isinstance(value, list):
+        return [str(v) for v in value]
+    if isinstance(value, str):
+        # split on common separators as a best-effort recovery
+        parts = [p.strip() for p in value.replace(";", ",").split(",")]
+        return [p for p in parts if p]
+    return [str(value)]
+
 
 class OllamaReasoningProvider:
     name = "ollama-local-llm"
@@ -73,13 +100,13 @@ class OllamaReasoningProvider:
                 out.append(
                     Ingredient(
                         name=str(item.get("name", "")).strip() or "unknown",
-                        confidence=Confidence(item.get("confidence", "medium")),
-                        provenance=Provenance(item.get("provenance", "inferred")),
+                        confidence=_safe_confidence(item.get("confidence")),
+                        provenance=_safe_provenance(item.get("provenance")),
                         notes=item.get("notes"),
                     )
                 )
             return out or self._fallback.infer_ingredients(obs)
-        except (OllamaNotAvailable, ValueError, KeyError) as exc:
+        except (OllamaNotAvailable, ValueError, KeyError, TypeError) as exc:
             logger.warning("Ollama infer_ingredients failed, falling back: %s", exc)
             return self._fallback.infer_ingredients(obs)
 
@@ -99,12 +126,12 @@ class OllamaReasoningProvider:
             )
             data = self._ask(prompt)
             return CulinaryReasoning(
-                likely_techniques=data.get("likely_techniques", []),
-                cooking_order=data.get("cooking_order", []),
-                seasoning_notes=data.get("seasoning_notes", []),
-                texture_targets=data.get("texture_targets", []),
+                likely_techniques=_as_list(data.get("likely_techniques")),
+                cooking_order=_as_list(data.get("cooking_order")),
+                seasoning_notes=_as_list(data.get("seasoning_notes")),
+                texture_targets=_as_list(data.get("texture_targets")),
             )
-        except (OllamaNotAvailable, ValueError, KeyError) as exc:
+        except (OllamaNotAvailable, ValueError, KeyError, TypeError) as exc:
             logger.warning("Ollama reason_technique failed, falling back: %s", exc)
             return self._fallback.reason_technique(obs, ingredients)
 
@@ -135,13 +162,13 @@ class OllamaReasoningProvider:
                 dish_description=data.get("dish_description") or obs.caption,
                 servings=int(data.get("servings") or 2),
                 ingredients=ingredients,
-                equipment=data.get("equipment", []),
-                preparation_steps=data.get("preparation_steps", []),
+                equipment=_as_list(data.get("equipment")),
+                preparation_steps=_as_list(data.get("preparation_steps")),
                 cooking_temperature=data.get("cooking_temperature"),
                 cooking_time=data.get("cooking_time"),
                 difficulty=data.get("difficulty", "medium"),
-                uncertainties=data.get("uncertainties", []),
-                possible_variations=data.get("possible_variations", []),
+                uncertainties=_as_list(data.get("uncertainties")),
+                possible_variations=_as_list(data.get("possible_variations")),
             )
         except (OllamaNotAvailable, ValueError, KeyError, TypeError) as exc:
             logger.warning("Ollama reconstruct_recipe failed, falling back: %s", exc)
@@ -164,14 +191,14 @@ class OllamaReasoningProvider:
                 QAIssue(
                     field=i.get("field", "general"),
                     problem=i.get("problem", ""),
-                    severity=Confidence(i.get("severity", "medium")),
+                    severity=_safe_confidence(i.get("severity")),
                     suggestion=i.get("suggestion"),
                 )
                 for i in data.get("issues", [])
             ]
             passed = bool(data.get("passed", not any(i.severity == Confidence.HIGH for i in issues)))
             return QAReport(passed=passed, issues=issues, notes=data.get("notes"))
-        except (OllamaNotAvailable, ValueError, KeyError) as exc:
+        except (OllamaNotAvailable, ValueError, KeyError, TypeError) as exc:
             logger.warning("Ollama critique failed, falling back: %s", exc)
             return self._fallback.critique(draft)
 
@@ -195,8 +222,11 @@ class OllamaReasoningProvider:
                 "difficulty", "uncertainties", "possible_variations",
             ):
                 if key in data and data[key] not in (None, [], ""):
-                    merged[key] = data[key]
-            overall = Confidence(data.get("overall_confidence", "medium"))
+                    value = data[key]
+                    if key in ("equipment", "preparation_steps", "uncertainties", "possible_variations"):
+                        value = _as_list(value)
+                    merged[key] = value
+            overall = _safe_confidence(data.get("overall_confidence"))
             return RecipeFinal(
                 **merged,
                 overall_confidence=overall,
