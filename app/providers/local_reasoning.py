@@ -43,15 +43,27 @@ class LocalRuleReasoningProvider:
                 )
             )
 
+        # A real dish match gives us genuine dish-specific knowledge; the
+        # DEFAULT_HINT fallback is a generic guess (salt/pepper/olive oil)
+        # with no dish-specific signal behind it, so it must not be
+        # presented with the same confidence as an actual match.
+        companion_confidence = (
+            Confidence.LOW if dish_key == "unidentified dish" else Confidence.MEDIUM
+        )
+        companion_notes = (
+            "generic fallback -- dish not recognized from the caption"
+            if dish_key == "unidentified dish"
+            else f"typical component of {dish_key}"
+        )
         for name in hint["companions"]:
             if not any(name.split()[0] in i.name for i in ingredients):
                 ingredients.append(
                     Ingredient(
                         name=name,
                         quantity=quantity_for(name, hint),
-                        confidence=Confidence.MEDIUM,
+                        confidence=companion_confidence,
                         provenance=Provenance.INFERRED,
-                        notes=f"typical component of {dish_key}",
+                        notes=companion_notes,
                     )
                 )
 

@@ -82,6 +82,27 @@ def test_inferred_ingredients_carry_quantities():
     assert all(v is not None for v in inferred.values())
 
 
+def test_companion_ingredients_for_unmatched_dish_are_low_confidence():
+    """Calibration: when the caption doesn't match any known dish (fallback
+    to DEFAULT_HINT), the resulting 'companion' ingredients are a generic
+    guess (salt/pepper/olive oil), not real dish-specific knowledge. They
+    must not carry the same MEDIUM confidence as a genuine dish match (e.g.
+    mozzarella for a recognized pizza) -- that would overstate how much the
+    pipeline actually knows.
+    """
+    provider = LocalRuleReasoningProvider()
+    obs = make_observation(
+        caption="a plate of unidentifiable food",
+        visible_ingredients=[],
+        visible_sauces=[],
+    )
+    ingredients = provider.infer_ingredients(obs)
+
+    inferred = [i for i in ingredients if i.provenance == "inferred"]
+    assert inferred, "expected fallback companion ingredients from DEFAULT_HINT"
+    assert all(i.confidence == Confidence.LOW for i in inferred)
+
+
 def test_revise_records_real_vision_provider_in_trace():
     """Regression: pipeline_trace must reflect whichever vision provider
     actually ran (e.g. ollama-moondream), not a hardcoded 'local-blip-base'
