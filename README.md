@@ -72,6 +72,20 @@ curl -F "image=@samples/your_dish.jpg" http://127.0.0.1:8008/analyze
   wired to the same interface, inert until an API key is supplied via env var.
   Enabling them is REQUIRES_USER_APPROVAL (new paid API).
 
+## Web UI (M4 start, 2026-09-04)
+A minimal browser frontend now ships at `app/static/index.html`, served by
+the same FastAPI app at `/` (drag-and-drop upload, renders the recipe card
+with ingredients/steps/QA report, 1-5 star feedback wired to `/feedback`).
+No new dependency, no build step, no account. Verified end-to-end with the
+server running (`uv run uvicorn app.main:app --port 8008`):
+`/` and `/static/index.html` return HTTP 200, a real `/analyze` call against
+`samples/real_pizza_margherita.jpg` returns a full recipe in ~11s, and
+`/feedback` writes a real entry to `data/feedback.jsonl`. Full test suite
+still 20/20 passing after the change.
+
+This is the first concrete step toward M4 (mobile/web client) — a real,
+usable local web app now exists, not just a curl-only backend.
+
 ## Feedback loop
 `POST /feedback` appends to `data/feedback.jsonl` (dish id, rating, notes).
 Not yet used to retrain/adjust anything — groundwork for M2+.

@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>RECREATE — Foto zu Rezept</title>
+<style>
+  :root { color-scheme: light dark; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    max-width: 720px; margin: 0 auto; padding: 24px 16px 80px;
+    background: #fafafa; color: #1a1a1a;
+  }
+  h1 { font-size: 1.4rem; margin-bottom: 4px; }
+  .subtitle { color: #666; font-size: 0.9rem; margin-bottom: 24px; }
+  .dropzone {
+    border: 2px dashed #bbb; border-radius: 12px; padding: 32px 16px;
+    text-align: center; cursor: pointer; background: #fff; transition: border-color .15s;
+  }
+  .dropzone.dragover { border-color: #2563eb; background: #eff6ff; }
+  .dropzone input { display: none; }
+  #preview { max-width: 100%; max-height: 280px; border-radius: 10px; margin-top: 16px; display: none; }
+  button.primary {
+    margin-top: 16px; width: 100%; padding: 12px; border: none; border-radius: 8px;
+    background: #2563eb; color: #fff; font-size: 1rem; font-weight: 600; cursor: pointer;
+  }
+  button.primary:disabled { background: #9ab8f0; cursor: not-allowed; }
+  #status { margin-top: 12px; font-size: 0.9rem; color: #555; min-height: 1.2em; }
+  #result { margin-top: 28px; display: none; }
+  .card {
+    background: #fff; border-radius: 12px; padding: 18px 20px; margin-bottom: 14px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+  }
+  .card h2 { font-size: 1.15rem; margin: 0 0 4px; }
+  .card h3 { font-size: 0.95rem; margin: 16px 0 6px; color: #444; }
+  .badge {
+    display: inline-block; font-size: 0.72rem; padding: 2px 8px; border-radius: 999px;
+    background: #eef2ff; color: #3730a3; margin-left: 6px; font-weight: 600;
+  }
+  .badge.low { background: #fef2f2; color: #991b1b; }
+  .badge.high { background: #ecfdf5; color: #065f46; }
+  ul { padding-left: 20px; margin: 4px 0; }
+  li { margin: 3px 0; }
+  .meta { display: flex; flex-wrap: wrap; gap: 10px; font-size: 0.85rem; color: #555; margin-top: 6px; }
+  .meta span { background: #f3f4f6; padding: 3px 9px; border-radius: 6px; }
+  .qa-issue { font-size: 0.85rem; padding: 6px 0; border-top: 1px solid #eee; }
+  .qa-issue:first-child { border-top: none; }
+  .trace { font-size: 0.72rem; color: #999; margin-top: 10px; word-break: break-word; }
+  .feedback { display: flex; align-items: center; gap: 10px; margin-top: 6px; }
+  .stars { display: flex; gap: 4px; }
+  .stars span { cursor: pointer; font-size: 1.4rem; color: #ccc; }
+  .stars span.active { color: #f59e0b; }
+  .fb-sent { font-size: 0.85rem; color: #16a34a; }
+  .error-box { background: #fef2f2; color: #991b1b; padding: 12px 16px; border-radius: 8px; margin-top: 16px; }
+</style>
+</head>
+<body>
+  <h1>RECREATE</h1>
+  <div class="subtitle">Foto von einem Gericht hochladen → rekonstruiertes Rezept. Läuft komplett lokal (kein Cloud-Call, keine Kosten).</div>
+
+  <label class="dropzone" id="dropzone">
+    <input type="file" id="fileInput" accept="image/jpeg,image/png,image/heic" />
+    <div id="dropText">📷 Foto auswählen oder hierher ziehen</div>
+    <img id="preview" alt="preview" />
+  </label>
+
+  <button class="primary" id="analyzeBtn" disabled>Rezept rekonstruieren</button>
+  <div id="status"></div>
+  <div id="errorBox"></div>
+
+  <div id="result"></div>
+
+<script>
+const dropzone = document.getElementById('dropzone');
+const fileInput = document.getElementById('fileInput');
+const preview = document.getElementById('preview');
+const dropText = document.getElementById('dropText');
+const analyzeBtn = document.getElementById('analyzeBtn');
+const statusEl = document.getElementById('status');
+const errorBox = document.getElementById('errorBox');
+const resultEl = document.getElementById('result');
+let currentFile = null;
+let currentDishName = null;
+
+dropzone.addEventListener('click', () => fileInput.click());
+dropzone.addEventListener('dragover', e => { e.preventDefault(); dropzone.classList.add('dragover'); });
+dropzone.addEventListener('dragleave', () => dropzone.classList.remove('dragover'));
+dropzone.addEventListener('drop', e => {
+  e.preventDefault();
+  dropzone.classList.remove('dragover');
+  if (e.dataTransfer.files.length) setFile(e.dataTransfer.files[0]);
+});
+fileInput.addEventListener('change', () => { if (fileInput.files.length) setFile(fileInput.files[0]); });
+
+function setFile(f) {
+  currentFile = f;
+  preview.src = URL.createObjectURL(f);
+  preview.style.display = 'block';
+  dropText.textContent = f.name;
+  analyzeBtn.disabled = false;
+  resultEl.style.display = 'none';
+  errorBox.innerHTML = '';
+}
+
+analyzeBtn.addEventListener('click', async () => {
+  if (!currentFile) return;
+  analyzeBtn.disabled = true;
+  statusEl.textContent = 'Analysiere Bild lokal … (kann bis zu ~60s dauern, je nach Provider)';
+  errorBox.innerHTML = '';
+  resultEl.style.display = 'none';
+
+  const formData = new FormData();
+  formData.append('image', currentFile);
+
+  try {
+    const resp = await fetch('/analyze', { method: 'POST', body: formData });
+    if (!resp.ok) {
+      const err = await resp.json().catch(() => ({ detail: resp.statusText }));
+      throw new Error(err.detail || 'Unbekannter Fehler');
+    }
+    const data = await resp.json();
+    renderResult(data);
+    statusEl.textContent = '';
+  } catch (e) {
+    errorBox.innerHTML = `<div class="error-box">Fehler: ${escapeHtml(e.message)}</div>`;
+    statusEl.textContent = '';
+  } finally {
+    analyzeBtn.disabled = false;
+  }
+});
+
+function escapeHtml(s) {
+  const d = document.createElement('div');
+  d.textContent = s;
+  return d.innerHTML;
+}
+
+function confidenceBadge(c) {
+  const cls = c === 'low' ? 'low' : c === 'high' ? 'high' : '';
+  return `<span class="badge ${cls}">${c}</span>`;
+}
+
+function renderResult(data) {
+  currentDishName = data.dish_name;
+  const ingredients = (data.ingredients || []).map(i => {
+    const qty = [i.quantity, i.unit].filter(Boolean).join(' ');
+    return `<li>${escapeHtml(i.name)}${qty ? ' — ' + escapeHtml(qty) : ''} ${confidenceBadge(i.confidence)}</li>`;
+  }).join('') || '<li>Keine Zutaten erkannt</li>';
+
+  const steps = (data.preparation_steps || []).map(s => `<li>${escapeHtml(s)}</li>`).join('') || '<li>Keine Schritte</li>';
+  const variations = (data.possible_variations || []).map(s => `<li>${escapeHtml(s)}</li>`).join('');
+  const uncertainties = (data.uncertainties || []).map(s => `<li>${escapeHtml(s)}</li>`).join('');
+
+  const qa = data.qa_report || {};
+  const qaIssues = (qa.issues || []).map(iss =>
+    `<div class="qa-issue"><b>${escapeHtml(iss.field)}</b> ${confidenceBadge(iss.severity)}<br>${escapeHtml(iss.problem)}${iss.suggestion ? '<br><i>' + escapeHtml(iss.suggestion) + '</i>' : ''}</div>`
+  ).join('') || '<div class="qa-issue">Keine Probleme gefunden.</div>';
+
+  resultEl.innerHTML = `
+    <div class="card">
+      <h2>${escapeHtml(data.dish_name)} ${confidenceBadge(data.overall_confidence)}</h2>
+      <div>${escapeHtml(data.dish_description || '')}</div>
+      <div class="meta">
+        <span>🍽 ${data.servings || 2} Portionen</span>
+        ${data.cooking_time ? `<span>⏱ ${escapeHtml(data.cooking_time)}</span>` : ''}
+        ${data.cooking_temperature ? `<span>🌡 ${escapeHtml(data.cooking_temperature)}</span>` : ''}
+        ${data.difficulty ? `<span>📊 ${escapeHtml(data.difficulty)}</span>` : ''}
+      </div>
+
+      <h3>Zutaten</h3>
+      <ul>${ingredients}</ul>
+
+      <h3>Zubereitung</h3>
+      <ol>${steps}</ol>
+
+      ${variations ? `<h3>Varianten</h3><ul>${variations}</ul>` : ''}
+      ${uncertainties ? `<h3>Unsicherheiten</h3><ul>${uncertainties}</ul>` : ''}
+
+      <h3>QA-Check ${qa.passed ? '✅' : '⚠️'}</h3>
+      ${qaIssues}
+
+      <div class="trace">Pipeline: ${(data.pipeline_trace || []).join(' → ')}</div>
+    </div>
+
+    <div class="card">
+      <h3 style="margin-top:0">Wie war das Ergebnis?</h3>
+      <div class="feedback">
+        <div class="stars" id="stars">
+          ${[1,2,3,4,5].map(n => `<span data-v="${n}">★</span>`).join('')}
+        </div>
+        <span id="fbSent" class="fb-sent"></span>
+      </div>
+    </div>
+  `;
+  resultEl.style.display = 'block';
+
+  document.querySelectorAll('#stars span').forEach(star => {
+    star.addEventListener('click', async () => {
+      const v = parseInt(star.dataset.v, 10);
+      document.querySelectorAll('#stars span').forEach(s => {
+        s.classList.toggle('active', parseInt(s.dataset.v, 10) <= v);
+      });
+      try {
+        await fetch('/feedback', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ dish_name: currentDishName, rating: v })
+        });
+        document.getElementById('fbSent').textContent = 'Danke!';
+      } catch (e) {
+        document.getElementById('fbSent').textContent = 'Fehler beim Senden';
+      }
+    });
+  });
+}
+</script>
+</body>
+</html>
