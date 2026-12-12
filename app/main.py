@@ -3,6 +3,8 @@
 Endpoints:
   GET  /health         -> liveness check
   POST /analyze         -> upload an image, get back a RecipeFinal JSON
+  POST /scale           -> scale a RecipeDraft to target servings
+  POST /shopping-list   -> build a categorized shopping list from a RecipeDraft
   POST /feedback         -> log user feedback on a result (JSONL, local only)
 """
 from __future__ import annotations
@@ -18,7 +20,8 @@ from fastapi.staticfiles import StaticFiles
 
 from app.config import FEEDBACK_LOG_PATH
 from app.pipeline.orchestrator import run_pipeline
-from app.schemas import FeedbackEntry
+from app.pipeline.scaling import build_shopping_list, scale_recipe
+from app.schemas import FeedbackEntry, ScaleRecipeRequest
 
 app = FastAPI(title="RECREATE", version="0.1.0")
 
@@ -62,6 +65,18 @@ async def analyze(image: UploadFile = File(...)):
     finally:
         os.unlink(tmp_path)
 
+    return JSONResponse(content=json.loads(result.model_dump_json()))
+
+
+@app.post("/scale")
+def scale(req: ScaleRecipeRequest):
+    scaled = scale_recipe(req.recipe, req.target_servings)
+    return JSONResponse(content=json.loads(scaled.model_dump_json()))
+
+
+@app.post("/shopping-list")
+def shopping_list(req: ScaleRecipeRequest):
+    result = build_shopping_list(req.recipe, req.target_servings)
     return JSONResponse(content=json.loads(result.model_dump_json()))
 
 

@@ -98,3 +98,22 @@ class FeedbackEntry(BaseModel):
     dish_name: str
     rating: int = Field(..., ge=1, le=5)
     notes: Optional[str] = None
+
+
+class ScaleRecipeRequest(BaseModel):
+    recipe: RecipeDraft
+    target_servings: int = Field(..., ge=1, le=50)
+
+
+class ShoppingListItem(BaseModel):
+    name: str
+    quantity: Optional[str] = None
+    unit: Optional[str] = None
+    category: str = "Other"
+    provenance: Provenance = Provenance.INFERRED
+
+
+class ShoppingListResponse(BaseModel):
+    dish_name: str
+    servings: int
+    items: list[ShoppingListItem] = Field(default_factory=list)
